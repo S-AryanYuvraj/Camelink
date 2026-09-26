@@ -1,0 +1,93 @@
+---
+- name: Setup Camelink Server on Ubuntu EC2
+  hosts: camelink_servers
+  become: true
+  tasks:
+    - name: Update apt cache and upgrade packages
+      apt:
+        update_cache: yes
+        upgrade: dist
+
+    - name: Install prerequisite packages
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+          - lsb-release
+          - git
+          - nginx
+          - monit
+          - certbot
+          - python3-certbot-nginx
+        state: present
+
+    - name: Add Docker GPG key
+      apt_key:
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: Add Docker APT repository
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name: Install Docker CE and Compose plugin
+      apt:
+        name:
+          - docker-ce
+          - docker-ce-cli
+          - containerd.io
+          - docker-buildx-plugin
+          - docker-compose-plugin
+        state: present
+
+    - name: Ensure Docker service is started and enabled
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add ubuntu user to docker group
+      user:
+        name: ubuntu
+        groups: docker
+        append: yes
+
+    - name: Configure Monit
+      template:
+        src: ../templates/monitrc.j2
+        dest: /etc/monit/monitrc
+        mode: '0700'
+      notify: Restart Monit
+
+    - name: Configure Nginx site
+      template:
+        src: ../templates/nginx.conf.j2
+        dest: /etc/nginx/sites-available/camelink
+      notify: Reload Nginx
+
+    - name: Enable Nginx site
+      file:
+        src: /etc/nginx/sites-available/camelink
+        dest: /etc/nginx/sites-enabled/camelink
+        state: link
+      notify: Reload Nginx
+
+    - name: Remove default Nginx site
+      file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload Nginx
+
+  handlers:
+    - name: Restart Monit
+      service:
+        name: monit
+        state: restarted
+        enabled: yes
+
+    - name: Reload Nginx
+      service:
+        name: nginx
+        state: reloaded
