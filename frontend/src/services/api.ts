@@ -124,8 +124,25 @@ class ApiClient {
     return this.request<CampaignAnalytics>(`/analytics/campaigns/${campaignId}?days=${days}`);
   }
 
-  getExportCsvUrl(campaignId: string): string {
-    return `${API_BASE}/analytics/campaigns/${campaignId}/export`;
+  async downloadExportCsv(campaignId: string): Promise<void> {
+    // The export endpoint requires auth, so fetch it with the bearer token
+    // and save the blob. Opening the URL directly sends no Authorization
+    // header and returns 401.
+    const token = this.getToken();
+    const response = await fetch(
+      `${API_BASE}/analytics/campaigns/${campaignId}/export`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+    );
+    if (!response.ok) {
+      throw new Error(`CSV export failed with status ${response.status}`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = 'camelink_clicks.csv';
+    anchor.click();
+    URL.revokeObjectURL(url);
   }
 }
 

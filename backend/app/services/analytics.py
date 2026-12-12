@@ -82,6 +82,8 @@ async def get_campaign_analytics(
             )
         )
 
+    channels.sort(key=lambda c: c.clicks, reverse=True)
+
     # 3. Timeline (daily aggregation)
     clicks_timeline_query = select(
         Click.clicked_at,

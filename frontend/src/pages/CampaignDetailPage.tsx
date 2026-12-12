@@ -168,8 +168,12 @@ export const CampaignDetailPage: React.FC<CampaignDetailPageProps> = ({
     }
   };
 
-  const handleExportCsv = () => {
-    window.open(api.getExportCsvUrl(campaign.id), '_blank');
+  const handleExportCsv = async () => {
+    try {
+      await api.downloadExportCsv(campaign.id);
+    } catch (err: any) {
+      alert(err.message || 'Failed to export CSV');
+    }
   };
 
   return (

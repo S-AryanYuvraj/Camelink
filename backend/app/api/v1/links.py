@@ -173,7 +173,7 @@ async def update_link(
         link.title = link_in.title.strip()
     if link_in.is_active is not None:
         link.is_active = link_in.is_active
-        if not link.is_active:
+        if not link.is_active or not campaign.is_active:
             await cache.delete(f"link:{link.short_code}")
         else:
             await cache.set(

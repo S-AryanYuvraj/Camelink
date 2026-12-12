@@ -20,7 +20,7 @@ async def redirect_short_link(
     db: AsyncSession = Depends(get_db)
 ):
     """
-    Sub-millisecond redirect engine with Redis caching and asynchronous telemetry logging.
+    Redirect with Redis cache-aside lookup and background click telemetry.
     """
     cache_key = f"link:{short_code}"
     destination_url: str | None = None
