@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     
-    # Database (Defaults to SQLite for seamless local dev; set to postgresql+asyncpg:// in production)
+    # Database (SQLite by default for local dev; use postgresql+asyncpg:// in production)
     DATABASE_URL: str = "sqlite+aiosqlite:///./camelink.db"
     
     # Redis Cache (Defaults to local Redis; falls back to in-memory cache if unreachable)

@@ -140,7 +140,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
         <div className="mt-8 grid grid-cols-3 gap-3 text-center">
           <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/50">
             <Zap className="w-4 h-4 text-emerald-400 mx-auto mb-1" />
-            <p className="text-[11px] text-slate-400">Sub-ms Redis Redirects</p>
+            <p className="text-[11px] text-slate-400">Cached Redis Redirects</p>
           </div>
           <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/50">
             <BarChart2 className="w-4 h-4 text-sky-400 mx-auto mb-1" />
@@ -148,7 +148,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
           </div>
           <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800/50">
             <ShieldCheck className="w-4 h-4 text-purple-400 mx-auto mb-1" />
-            <p className="text-[11px] text-slate-400">Anonymized GDPR Clicks</p>
+            <p className="text-[11px] text-slate-400">Hashed Visitor IPs</p>
           </div>
         </div>
       </div>

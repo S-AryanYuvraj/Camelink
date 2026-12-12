@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 
 
 def hash_ip(ip_address: Optional[str]) -> Optional[str]:
-    """Hash visitor IP address with secret salt for GDPR compliance."""
+    """Hash the visitor IP with a salt so the raw address is not stored."""
     if not ip_address:
         return None
     salt = settings.SECRET_KEY[:16]

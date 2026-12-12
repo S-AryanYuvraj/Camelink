@@ -1,27 +1,27 @@
 # Camelink
 
-Camelink is a URL shortener built around campaign attribution: one
-destination URL gets a separate short link per channel (Instagram, email,
-QR flyer, and so on), so click analytics show which channel actually
-drove traffic instead of one blended count.
+I built Camelink to answer a simple question: which channel actually
+sent the click? One destination URL gets a separate short link per
+channel (Instagram, email, QR flyer, and so on), so the analytics show
+each channel on its own instead of one blended count.
 
 ## Features
 
-- **Campaigns and channel links:** one campaign, many channel-tagged
+- Campaigns and channel links: one campaign, many channel-tagged
   short links with optional custom codes.
-- **Cached redirects:** cache-aside lookup in Redis with a database
+- Cached redirects: cache-aside lookup in Redis with a database
   fallback on a miss; deactivating a link or campaign invalidates the
   cached entry. If Redis is unreachable the backend falls back to an
   in-memory cache (local development only).
-- **Click telemetry:** device, browser, OS, referrer, and a hashed
+- Click telemetry: device, browser, OS, referrer, and a hashed
   visitor IP are recorded in a background task after the redirect
   response, so logging does not block the visitor.
-- **Analytics:** total and unique clicks, per-channel share, daily
+- Analytics: total and unique clicks, per-channel share, daily
   timeline, device/browser/OS/referrer breakdowns, and CSV export of
   click logs (authenticated).
-- **QR codes:** generated in the dashboard for each channel link (PNG
+- QR codes: generated in the dashboard for each channel link (PNG
   download).
-- **Auth:** JWT bearer tokens with bcrypt password hashing; every
+- Auth: JWT bearer tokens with bcrypt password hashing; every
   campaign, link, and analytics query is scoped to its owner.
 
 ## Architecture

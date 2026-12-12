@@ -25,7 +25,7 @@ async def fetch_campaign_analytics(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
-    """Retrieve comprehensive attribution analytics for an entire campaign across all channel links."""
+    """Return attribution analytics for a campaign across all its channel links."""
     query = select(Campaign).where(
         Campaign.id == campaign_id,
         Campaign.user_id == current_user.id
