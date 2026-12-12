@@ -8,7 +8,9 @@ class Settings(BaseSettings):
     API_V1_STR: str = "/api/v1"
     
     # Security
-    SECRET_KEY: str = "camelink-super-secret-development-key-change-in-production-2026"
+    # Required: set SECRET_KEY in backend/.env (see .env.example). No default,
+    # so a deployment cannot silently run with a known signing key.
+    SECRET_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 days
     

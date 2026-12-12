@@ -38,7 +38,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# System Health Check (used by Monit and Docker)
+# Health check (used by Docker)
 @app.get("/health", tags=["System"])
 async def health_check():
     return {

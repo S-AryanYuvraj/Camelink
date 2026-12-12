@@ -31,6 +31,10 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
   days,
   onDaysChange,
 }) => {
+  const topChannel = analytics.channels.reduce(
+    (best, channel) => (best === null || channel.clicks > best.clicks ? channel : best),
+    null as (typeof analytics.channels)[number] | null,
+  );
   return (
     <div className="space-y-8">
       {/* Top summary cards */}
@@ -72,11 +76,11 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-sm">
           <p className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Top Performing Channel</p>
           <div className="mt-2 flex items-center gap-2">
-            {analytics.channels.length > 0 ? (
+            {topChannel ? (
               <>
-                <ChannelBadge channel={analytics.channels[0].channel_tag} size="sm" />
+                <ChannelBadge channel={topChannel.channel_tag} size="sm" />
                 <span className="text-sm font-semibold text-slate-200">
-                  {analytics.channels[0].clicks} clicks ({analytics.channels[0].share_percentage}%)
+                  {topChannel.clicks} clicks ({topChannel.share_percentage}%)
                 </span>
               </>
             ) : (
@@ -168,7 +172,7 @@ export const AnalyticsCharts: React.FC<AnalyticsChartsProps> = ({
         <h3 className="text-lg font-semibold text-white mb-1">Channel Performance Comparison</h3>
         <p className="text-sm text-slate-400 mb-6">Attribution share driven by each short link in this campaign</p>
 
-        {analytics.channels.length > 0 ? (
+        {topChannel ? (
           <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={analytics.channels} layout="vertical" margin={{ left: 20, right: 30 }}>

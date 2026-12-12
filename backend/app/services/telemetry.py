@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import logging
 from typing import Optional
@@ -84,30 +85,38 @@ async def record_click_event(
     if referrer:
         clean_referrer = referrer[:1000]
 
-    async with AsyncSessionLocal() as session:
-        try:
-            # 1. Create Click Record
-            click_record = Click(
-                link_id=link_id,
-                campaign_id=campaign_id,
-                referrer=clean_referrer,
-                user_agent=user_agent[:500] if user_agent else None,
-                ip_hash=ip_hashed,
-                country_code=country_code or "Unknown",
-                device_type=telemetry["device_type"],
-                browser=telemetry["browser"],
-                os=telemetry["os"]
-            )
-            session.add(click_record)
+    # Best-effort telemetry: retry transient write contention (SQLite lock /
+    # pool pressure under a redirect burst) instead of dropping the click on
+    # the first failure. Still not a durable queue; see README limitations.
+    for attempt in range(3):
+        async with AsyncSessionLocal() as session:
+            try:
+                # 1. Create Click Record
+                click_record = Click(
+                    link_id=link_id,
+                    campaign_id=campaign_id,
+                    referrer=clean_referrer,
+                    user_agent=user_agent[:500] if user_agent else None,
+                    ip_hash=ip_hashed,
+                    country_code=country_code or "Unknown",
+                    device_type=telemetry["device_type"],
+                    browser=telemetry["browser"],
+                    os=telemetry["os"]
+                )
+                session.add(click_record)
 
-            # 2. Increment Link click count atomically
-            await session.execute(
-                update(Link)
-                .where(Link.id == link_id)
-                .values(click_count=Link.click_count + 1)
-            )
+                # 2. Increment Link click count atomically
+                await session.execute(
+                    update(Link)
+                    .where(Link.id == link_id)
+                    .values(click_count=Link.click_count + 1)
+                )
 
-            await session.commit()
-        except Exception as e:
-            await session.rollback()
-            logger.error(f"Error persisting click telemetry: {e}")
+                await session.commit()
+                return
+            except Exception as e:
+                await session.rollback()
+                if attempt == 2:
+                    logger.error(f"Error persisting click telemetry: {e}")
+                else:
+                    await asyncio.sleep(0.1 * (attempt + 1))
