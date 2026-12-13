@@ -1,5 +1,5 @@
 from typing import Any, List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from urllib.parse import urlparse
@@ -11,7 +11,13 @@ from app.models.click import Click
 from app.models.link import Link
 from app.models.user import User
 from app.schemas.campaign import CampaignCreate, CampaignResponse, CampaignUpdate
+from app.core.config import settings
 from app.services.cache import cache
+from app.services.demo import (
+    require_demo_create_rate,
+    require_demo_destination,
+    require_not_demo,
+)
 
 router = APIRouter(prefix="/campaigns", tags=["Campaigns"])
 
@@ -72,11 +78,27 @@ async def list_campaigns(
 @router.post("/", response_model=CampaignResponse, status_code=status.HTTP_201_CREATED)
 async def create_campaign(
     campaign_in: CampaignCreate,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """Create a new campaign with a canonical destination URL."""
     clean_url = validate_destination_url(campaign_in.destination_url)
+    # Public demo: example.com destinations only, capped and rate limited.
+    require_demo_destination(clean_url)
+    if settings.PUBLIC_DEMO:
+        total = (await db.execute(
+            select(func.count(Campaign.id)).where(Campaign.user_id == current_user.id)
+        )).scalar() or 0
+        if total >= settings.DEMO_MAX_CAMPAIGNS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Demo cap reached ({settings.DEMO_MAX_CAMPAIGNS} campaigns). "
+                    "Sample data resets when the demo server restarts."
+                ),
+            )
+        await require_demo_create_rate(request, "campaign")
 
     campaign = Campaign(
         user_id=current_user.id,
@@ -146,6 +168,7 @@ async def update_campaign(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """Update campaign information and invalidate cache for child links if URL or status changes."""
+    require_not_demo("Editing campaigns")
     query = select(Campaign).where(
         Campaign.id == campaign_id,
         Campaign.user_id == current_user.id
@@ -206,6 +229,7 @@ async def delete_campaign(
     current_user: User = Depends(get_current_user)
 ) -> None:
     """Delete a campaign and purge cached links."""
+    require_not_demo("Deleting campaigns")
     query = select(Campaign).where(
         Campaign.id == campaign_id,
         Campaign.user_id == current_user.id

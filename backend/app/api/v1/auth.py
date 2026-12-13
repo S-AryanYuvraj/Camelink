@@ -9,6 +9,7 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.security import get_password_hash, verify_password, create_access_token
 from app.models.user import User
+from app.services.demo import DEMO_EMAIL, require_not_demo
 from app.schemas.auth import Token, UserCreate, UserLogin, UserResponse
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -20,6 +21,7 @@ async def register(
     db: AsyncSession = Depends(get_db)
 ) -> Any:
     """Create a new user account."""
+    require_not_demo("Registration")
     query = select(User).where(User.email == user_in.email)
     existing_user = (await db.execute(query)).scalar_one_or_none()
     if existing_user:
@@ -45,6 +47,11 @@ async def login(
     db: AsyncSession = Depends(get_db)
 ) -> Any:
     """Authenticate with email and password and receive a JWT access token."""
+    if settings.PUBLIC_DEMO and login_data.email.lower() != DEMO_EMAIL:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the sample account can log in to the public demo.",
+        )
     query = select(User).where(User.email == login_data.email)
     user = (await db.execute(query)).scalar_one_or_none()
     

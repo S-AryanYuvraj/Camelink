@@ -5,6 +5,29 @@ sent the click? One destination URL gets a separate short link per
 channel (Instagram, email, QR flyer, and so on), so the analytics show
 each channel on its own instead of one blended count.
 
+## Live demo
+
+https://camelink-demo.vercel.app
+
+The demo runs the real FastAPI backend on Vercel's free tier with sample
+data: two campaigns, six channel links, and seeded clicks so the
+analytics have something to show. Click a short link there, refresh the
+numbers, and that channel's count moves. You can also create a sample
+link or campaign.
+
+Demo limits, on purpose: an open shortener gets abused, so registration
+is disabled, only the sample account can log in, destinations are
+limited to example.com (anything else is refused with a 403), creation
+is capped at 8 campaigns and 20 links and rate limited per IP, custom
+codes must start with demo-, and sample data cannot be edited or
+deleted. The hosted copy has no Redis or PostgreSQL attached. It uses
+SQLite in /tmp and the in-memory cache fallback, and the health check
+says so. Data resets when the server restarts, and the first request
+after idle can take a few seconds. The page at the demo root is a small
+built-in page; the full dashboard is the React app in frontend/.
+
+Run the same mode locally with `PUBLIC_DEMO=1` in backend/.env.
+
 ## Features
 
 - Campaigns and channel links: one campaign, many channel-tagged
@@ -98,10 +121,12 @@ cd backend
 pytest
 ```
 
-6 tests cover the full campaign/link/redirect/analytics/CSV flow plus
+13 tests cover the full campaign/link/redirect/analytics/CSV flow plus
 auth enforcement, unknown-code 404s, cache population and invalidation
-on deactivation, inactive-campaign blocking, and channel ordering by
-clicks.
+on deactivation, inactive-campaign blocking, channel ordering by
+clicks, and the public demo guards: registration disabled, arbitrary
+destinations refused, creation caps, rate limits, and sample data that
+visitors cannot edit or delete.
 
 ## Measured locally
 
@@ -121,6 +146,7 @@ These are local numbers on a shared machine, not production benchmarks.
   have not been written yet. A queue (for example Redis Streams or a
   task worker) is the natural next step.
 - The in-memory cache fallback is per-process and only suitable for
-  local development; run Redis anywhere real.
-- No rate limiting on the public redirect route yet.
+  local development and the sample-data demo; run Redis anywhere real.
+- No rate limiting on the public redirect route in normal mode yet.
+  Demo mode rate limits creation and redirects per IP.
 - Tables are created on startup; there are no managed migrations yet.

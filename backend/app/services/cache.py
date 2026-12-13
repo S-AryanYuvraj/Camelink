@@ -15,8 +15,22 @@ class CacheManager:
         self._is_redis_available: bool = False
         # In-memory fallback if Redis is not running locally
         self._memory_cache: dict[str, tuple[Any, float]] = {}
+        self._initialized: bool = False
+
+    def backend_name(self) -> str:
+        """Honest label for health checks: is Redis really attached?"""
+        return "redis" if self._is_redis_available else "in-memory fallback"
 
     async def init(self):
+        if self._initialized:
+            return
+        self._initialized = True
+        if not settings.REDIS_URL:
+            # Explicitly disabled (hosted demo). Use the in-memory cache
+            # and say so in the health response.
+            self._is_redis_available = False
+            logger.info("REDIS_URL is empty. Using in-memory cache.")
+            return
         try:
             self._redis = redis.from_url(
                 settings.REDIS_URL,
@@ -90,8 +104,9 @@ class CacheManager:
                     await self._redis.expire(cache_key, window_seconds)
                 return current <= limit
             except Exception as e:
+                # Do not fail open: a broken Redis must not switch the
+                # rate limit off. Fall through to the in-memory limiter.
                 logger.error(f"Redis rate limit error: {e}")
-                return True
         
         # In-memory rate limiting
         now = time.time()

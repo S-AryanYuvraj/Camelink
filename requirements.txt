@@ -1,0 +1,14 @@
+# Runtime dependencies for the hosted public demo (see api/index.py).
+# Backend development and tests use backend/requirements.txt instead.
+fastapi>=0.110.0
+sqlalchemy>=2.0.28
+greenlet>=3.0.0
+aiosqlite>=0.20.0
+redis>=5.0.3
+pydantic>=2.6.4
+pydantic-settings>=2.2.1
+pyjwt>=2.8.0
+bcrypt>=4.0.1
+python-multipart>=0.0.9
+user-agents>=2.2.0
+email-validator>=2.0.0

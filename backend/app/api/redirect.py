@@ -3,7 +3,9 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import get_db
+from app.services.demo import demo_client_ip, demo_destination_allowed
 from app.models.campaign import Campaign
 from app.models.link import Link
 from app.services.cache import cache
@@ -22,6 +24,20 @@ async def redirect_short_link(
     """
     Redirect with Redis cache-aside lookup and background click telemetry.
     """
+    # Public demo: per IP redirect rate limit so the sample links cannot
+    # be hammered or used to flood click telemetry.
+    if settings.PUBLIC_DEMO:
+        allowed = await cache.check_rate_limit(
+            f"demo:redirect:{demo_client_ip(request)}",
+            limit=settings.DEMO_REDIRECT_RATE_LIMIT,
+            window_seconds=60,
+        )
+        if not allowed:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Demo rate limit reached. Wait a minute and try again.",
+            )
+
     cache_key = f"link:{short_code}"
     destination_url: str | None = None
     link_id: str | None = None
@@ -65,6 +81,14 @@ async def redirect_short_link(
                 "destination_url": destination_url,
                 "is_active": True
             }
+        )
+
+    # Public demo defence in depth: never redirect anywhere except
+    # example.com, even if a stale cache entry somehow says otherwise.
+    if settings.PUBLIC_DEMO and not demo_destination_allowed(destination_url or ""):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This destination is not allowed in the public demo.",
         )
 
     # 3. Schedule Non-blocking Background Click Telemetry

@@ -1,6 +1,6 @@
 from typing import Any, List
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import desc, select
+from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import desc, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import get_current_user
@@ -11,6 +11,7 @@ from app.models.link import Link
 from app.models.user import User
 from app.schemas.link import LinkCreate, LinkResponse, LinkUpdate
 from app.services.cache import cache
+from app.services.demo import DEMO_CODE_PREFIX, require_demo_create_rate, require_not_demo
 from app.services.shortener import generate_short_code, is_valid_custom_code
 
 router = APIRouter(tags=["Channel Links"])
@@ -39,6 +40,7 @@ def build_link_response(link: Link) -> LinkResponse:
 async def create_channel_link(
     campaign_id: str,
     link_in: LinkCreate,
+    request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
@@ -54,6 +56,28 @@ async def create_channel_link(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Campaign not found"
         )
+
+    # Public demo: total link cap, per IP rate limit, demo- codes only.
+    if settings.PUBLIC_DEMO:
+        total_links = (await db.execute(
+            select(func.count(Link.id))
+            .join(Campaign, Link.campaign_id == Campaign.id)
+            .where(Campaign.user_id == current_user.id)
+        )).scalar() or 0
+        if total_links >= settings.DEMO_MAX_LINKS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    f"Demo cap reached ({settings.DEMO_MAX_LINKS} links). "
+                    "Sample data resets when the demo server restarts."
+                ),
+            )
+        if link_in.custom_code and not link_in.custom_code.strip().lower().startswith(DEMO_CODE_PREFIX):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Demo custom codes must start with demo- so sample links are easy to spot.",
+            )
+        await require_demo_create_rate(request, "link")
 
     # 2. Rate limiting check (e.g., 30 links per minute per user)
     allowed = await cache.check_rate_limit(f"user:{current_user.id}:link_create", limit=30, window_seconds=60)
@@ -153,6 +177,7 @@ async def update_link(
     current_user: User = Depends(get_current_user)
 ) -> Any:
     """Update a channel link's status, channel tag, or title."""
+    require_not_demo("Editing links")
     # Find link and ensure user owns the parent campaign
     query = (
         select(Link, Campaign)
@@ -198,6 +223,7 @@ async def delete_link(
     current_user: User = Depends(get_current_user)
 ) -> None:
     """Delete a channel link and purge its cache entry."""
+    require_not_demo("Deleting links")
     query = (
         select(Link, Campaign)
         .join(Campaign, Link.campaign_id == Campaign.id)
